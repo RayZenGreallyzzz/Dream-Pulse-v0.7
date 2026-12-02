@@ -19,8 +19,8 @@ class DreamSpeechChunks {
       (match) => ' ${digits[int.parse(match.group(0)!)]} ',
     );
     final russianOnly = spokenDigits
-        .replaceAll(RegExp(r'[^а-яё\\s.,!?;:+\\-–…]'), ' ')
-        .replaceAll(RegExp(r'\\s+'), ' ')
+        .replaceAll(RegExp(r'[^а-яё\s.,!?;:+\-–…]'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
 
     if (!RegExp(r'[а-яё]').hasMatch(russianOnly)) {
