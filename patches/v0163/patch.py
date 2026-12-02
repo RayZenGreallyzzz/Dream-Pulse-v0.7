@@ -139,6 +139,7 @@ def main():
         status = 'Экспериментальная озвучка выполнена';
       }
     } catch (error) {
+      if (epoch != _speechEpoch) return; // Intentional Stop, not a crash.
       status = 'Ошибка Silero: $error';
       rethrow;
     } finally {
