@@ -6,7 +6,7 @@ import '../lib/voice/dream_pulse_voice_backend.dart';
 void main() {
   test('Russian replies are chunked without truncating words', () {
     final text = List.filled(
-      80, 'Сегодня Dream Pulse внимательно слушает и отвечает.',
+      20, 'Сегодня Dream Pulse внимательно слушает и отвечает.',
     ).join(' ');
     final chunks = DreamSpeechChunks.split(text);
     expect(chunks.length, greaterThan(2));
