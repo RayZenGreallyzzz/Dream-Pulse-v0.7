@@ -38,6 +38,15 @@ def main():
         "test/dream_speech_chunks_test.dart",
     )
 
+    # The previous regression assumed the engine could never speak.
+    # With opt-in support the correct invariant is: no model/permission
+    # means no synthesis, and a visible explanation instead of silence.
+    once(
+        "test/voice_catalog_test.dart",
+        "expect(backend.status, contains('синтез ещё не подключён'));",
+        "expect(backend.status, contains('Озвучка недоступна'));",
+    )
+
     backend = "lib/voice/dream_pulse_voice_backend.dart"
     once(
         backend,
