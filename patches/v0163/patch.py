@@ -82,7 +82,7 @@ def main():
     _refreshReady();
     status = enabled
         ? (ready
-            ? 'Экспериментальная озвучка активна: \${label(profile.voice)}'
+            ? 'Экспериментальная озвучка активна: ${label(profile.voice)}'
             : 'Нужны Silero Full Lite ZIP и один из четырёх голосов')
         : 'Экспериментальная озвучка ответов отключена';
   }
@@ -163,13 +163,13 @@ def main():
         backend,
         """    profile = profile.copyWith(voice: id);
     await _storage.write(key: _voiceKey, value: id);
-    status = 'Dream Pulse TTS · \${label(id)} · модель готовится';""",
+    status = 'Dream Pulse TTS · ${label(id)} · модель готовится';""",
         """    profile = profile.copyWith(voice: id);
     await _storage.write(key: _voiceKey, value: id);
     _refreshReady();
     status = ready
-        ? 'Экспериментальный тембр выбран: \${label(id)}'
-        : 'Dream Pulse TTS · \${label(id)} · голос ещё не готов';""",
+        ? 'Экспериментальный тембр выбран: ${label(id)}'
+        : 'Dream Pulse TTS · ${label(id)} · голос ещё не готов';""",
     )
 
     controller = "lib/avatar/speech_controller.dart"
