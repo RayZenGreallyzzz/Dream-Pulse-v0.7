@@ -83,17 +83,20 @@ def prepare(source, out):
     (out/'report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
     return report
 
-def export_approved(review_dir, out, min_seconds=600):
+def export_approved(review_dir, out, min_seconds=600, voice=None):
     root=Path(review_dir).resolve(); out=Path(out)
     if out.exists(): raise FileExistsError(out)
     if min_seconds < 1: raise ValueError('Positive minimum required')
-    accepted={v:[] for v in VOICES}; seen=set(); hashes=set()
+    if voice is not None and voice not in VOICES: raise ValueError('Unknown voice identity')
+    selected = (voice,) if voice else tuple(VOICES)
+    accepted={v:[] for v in selected}; seen=set(); hashes=set()
     with (root/'review.csv').open(encoding='utf-8-sig',newline='') as f:
         for row in csv.DictReader(f):
             if row['approved'].strip().lower()!='yes': continue
             v=row['voice_id']; part=row['split']; rel=Path(row['clip'])
             if v not in VOICES or part not in ('train','holdout') or rel.parts[:2]!=(v,part) or len(rel.parts)!=3:
                 raise ValueError('Invalid clip identity or partition')
+            if v not in selected: continue
             p=(root/rel).resolve()
             if not p.is_relative_to(root) or p in seen: raise ValueError('Duplicate or unsafe clip path')
             seen.add(p); blob=p.read_bytes()
@@ -106,18 +109,20 @@ def export_approved(review_dir, out, min_seconds=600):
     summary={v:{p:round(sum(s for q,_,s in rows if q==p),3) for p in ('train','holdout')} for v,rows in accepted.items()}
     failures=[v for v,a in summary.items() if a['train']<min_seconds or a['holdout']<2]
     if failures: raise ValueError('Insufficient approved audio: '+json.dumps({v:summary[v] for v in failures}))
+    files = []
     out.mkdir(parents=True)
     for v,rows in accepted.items():
         for part,p,_ in rows:
             dest=out/v/part/p.name; dest.parent.mkdir(parents=True,exist_ok=True); shutil.copyfile(p,dest)
+            files.append({'voice_id':v,'split':part,'clip':dest.relative_to(out).as_posix(),'sha256':sha(dest.read_bytes())})
     report={'format':'dream-pulse-neural-approved-v1','training_seconds':summary,'minimum_seconds':min_seconds,
-            'manual_approval':True,'training_performed':False}
+            'manual_approval':True,'training_performed':False,'files':files}
     (out/'training_manifest.json').write_text(json.dumps(report,indent=2)+'\n')
     return report
 
 def main():
     p=argparse.ArgumentParser(description=__doc__); s=p.add_subparsers(dest='command',required=True)
     a=s.add_parser('prepare');a.add_argument('--source',type=Path,required=True);a.add_argument('--out',type=Path,required=True)
-    a=s.add_parser('export');a.add_argument('--review-dir',type=Path,required=True);a.add_argument('--out',type=Path,required=True);a.add_argument('--min-seconds',type=float,default=600)
-    a=p.parse_args(); print(json.dumps(prepare(a.source,a.out) if a.command=='prepare' else export_approved(a.review_dir,a.out,a.min_seconds),ensure_ascii=False,indent=2))
+    a=s.add_parser('export');a.add_argument('--review-dir',type=Path,required=True);a.add_argument('--out',type=Path,required=True);a.add_argument('--min-seconds',type=float,default=600);a.add_argument('--voice',choices=tuple(VOICES))
+    a=p.parse_args(); print(json.dumps(prepare(a.source,a.out) if a.command=='prepare' else export_approved(a.review_dir,a.out,a.min_seconds,a.voice),ensure_ascii=False,indent=2))
 if __name__=='__main__': main()
