@@ -3,9 +3,9 @@ name: Build Android APK
 on:
   workflow_dispatch:
   pull_request:
-    branches: [ main, feat/trained-voice-style-weights-v0162 ]
-  push:
     branches: [ main, feat/experimental-style-speech-v0163 ]
+  push:
+    branches: [ main, feat/neural-voice-lab-v0164 ]
     paths:
       - 'ci/v08m.part.*'
       - 'patches/v08/**'
@@ -41,6 +41,7 @@ on:
       - 'patches/v0160/**'
       - 'patches/v0162/**'
       - 'patches/v0163/**'
+      - 'patches/v0164/**'
       - '.github/workflows/android-apk.yml'
       - 'README.md'
 
@@ -481,7 +482,11 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: '3.47.9'
           cache: true
+
+      - name: Confirm previously successful Flutter SDK
+        run: flutter --version | grep -F 'Flutter 3.47.9'
 
       - name: Show tool versions
         run: |
@@ -651,10 +656,25 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: dream-pulse-v0.16.3-experimental-conversation-tts-arm64-apk
+          name: dream-pulse-v0.16.3-experimental-conversation-tts-pinned-sdk-arm64-apk
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 14
+
+  neural-data-regressions:
+    name: Private voice dataset gate (synthetic tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Test independent approval and audio integrity
+        run: |
+          python -m pip install numpy
+          python -m unittest discover -s patches/v0164/tools -p 'test_*.py' -v
+          python -m py_compile patches/v0164/tools/train_rvc.py
 
   export-reference-pack:
     name: Convert original v5_5_ru to installable Dream Pulse model ZIP
