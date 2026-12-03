@@ -6,6 +6,7 @@ No downloads, no GitHub uploads, no public reference audio. Uses the upstream
 RVC documented train/ CLI layout; other checkout layouts fail explicitly.
 """
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -63,6 +64,26 @@ def main():
     manifest = json.loads((dataset / "training_manifest.json").read_text())
     if manifest.get("format") != "dream-pulse-neural-approved-v1" or manifest.get("manual_approval") is not True:
         raise ValueError("Dataset must be manually approved before training")
+    # Require every training input to be listed in the approved manifest.
+    records = [r for r in manifest.get('files', []) if r['voice_id'] == a.voice]
+    listed = set()
+    digests = set()
+    for record in records:
+        rel = Path(record['clip'])
+        part = record['split']
+        if part not in ('train', 'holdout') or rel.parts[:2] != (a.voice, part) or len(rel.parts) != 3:
+            raise ValueError('Invalid approved file path')
+        clip = (dataset / rel).resolve()
+        if not clip.is_relative_to(dataset) or clip in listed or not clip.is_file():
+            raise ValueError('Missing or duplicate approved file')
+        digest = hashlib.sha256(clip.read_bytes()).hexdigest()
+        if digest != record['sha256'] or digest in digests:
+            raise ValueError('Approved file modified or duplicated')
+        listed.add(clip)
+        digests.add(digest)
+    actual = {p.resolve() for part in ('train', 'holdout') for p in (dataset / a.voice / part).glob('*.wav')}
+    if not listed or listed != actual:
+        raise ValueError('Approved manifest must match all WAV training/holdout inputs exactly')
     training = dataset / a.voice / "train"
     holdout = dataset / a.voice / "holdout"
     train_seconds, heldout_seconds = duration(training), duration(holdout)
@@ -90,7 +111,7 @@ def main():
         [scripts[2], f"cuda:{a.gpu}", "1", "0", str(a.gpu), str(experiment), "v2", "false"],
         [scripts[3], "-e", experiment_name, "-sr", "40k", "-f0", "1", "-bs", str(a.batch),
          "-g", str(a.gpu), "-te", str(a.epochs), "-se", str(min(a.epochs, 10)), "-pg", str(g), "-pd", str(d),
-         "-l", "1", "-c", "0", "-sw", "1", "-v", "v2"],
+         "-l", "0", "-c", "0", "-sw", "1", "-v", "v2"],
     ]
     print(json.dumps({"voice_id": a.voice, "train_seconds": train_seconds,
                       "holdout_seconds": heldout_seconds, "training_started": a.execute,
